@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Invoice {{INVOICE_NUMBER}}</title>
+    <link rel="icon" href="/static/favicon.ico" sizes="any" />
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 40px;
+        color: #333;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #0c5489;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+      th,
+      td {
+        border-bottom: 1px solid #ccc;
+        padding: 8px;
+      }
+      th {
+        text-align: left;
+      }
+      a {
+        color: #0c5489;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Invoice #{{INVOICE_NUMBER}}</h1>
+    <p>Date: {{INVOICE_DATE}}<br />Due: {{INVOICE_DUE}}</p>
+    <h2>Seller</h2>
+    <p>
+      {{SELLER_NAME}}<br />
+      {{SELLER_ADDRESS}}<br />
+      Email: {{SELLER_EMAIL}}<br />
+      Phone: {{SELLER_PHONE}}
+    </p>
+    <h2>Bill To</h2>
+    <p>
+      {{CLIENT_NAME}}<br />
+      Email: {{CLIENT_EMAIL}}<br />
+      Phone: {{CLIENT_PHONE}}
+    </p>
+    <h2>Items</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>Qty</th>
+          <th>Unit</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{LINE_ITEMS}}
+      </tbody>
+    </table>
+    <h2>Total: {{TOTAL_AMOUNT}}</h2>
+    <h3>Terms</h3>
+    <p>{{TERMS}}</p>
+    <p>
+      <a href="{{PDF_LINK}}" target="_blank">Download PDF</a>
+    </p>
+  </body>
+</html>

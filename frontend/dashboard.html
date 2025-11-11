@@ -1,0 +1,212 @@
+<!-- frontend/dashboard.html (updated to use app.js + proper Bearer handling) -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Dashboard</title>
+  <link rel="icon" href="/static/favicon.ico" sizes="any">
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/static/app.js"></script>
+  <style>
+    /* your existing styles unchanged */
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f9f9f9;color:#333}a{text-decoration:none;color:inherit}
+    .app-container{display:flex;min-height:100vh;overflow:hidden}.sidebar{width:60px;background:#fff;border-right:1px solid #e0e0e0;display:flex;flex-direction:column;align-items:center;padding-top:10px}
+    .sidebar .logo{width:32px;height:32px;border-radius:50%;background:#0c5489;margin-bottom:20px}.sidebar ul{list-style:none;padding:0;margin:0}
+    .sidebar ul li{margin:15px 0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#0c5489;cursor:pointer;transition:background .2s}
+    .sidebar ul li:hover{background:#f0f6fa}.main-content{flex:1;display:flex;flex-direction:column;padding:20px 30px;overflow-y:auto}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.top-bar .search-container{flex:1;position:relative;margin-right:20px}
+    .top-bar .search-container input{width:100%;padding:8px 12px 8px 32px;border:1px solid #ddd;border-radius:4px;background:#fff}.top-bar .search-container i{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#888}
+    .top-bar .actions{display:flex;align-items:center;gap:15px}.top-bar .actions i{font-size:18px;color:#0c5489;cursor:pointer}.top-bar .profile{width:32px;height:32px;border-radius:50%;background:#0c5489;cursor:pointer}
+    .card{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:20px;margin-bottom:20px;position:relative}.card h2,.card h3{margin:0 0 10px;color:#0c5489;font-weight:600}
+    .burnrate-section{padding:20px;background:#fff;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:20px}.burnrate-header{display:flex;justify-content:space-between;align-items:center}
+    .burnrate-controls{display:flex;gap:10px}.burnrate-controls select{padding:4px 8px;border:1px solid #ddd;border-radius:4px}
+    .burnrate-info{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:baseline;margin-top:15px}.burnrate-info .runway{font-size:16px;color:#888}.burnrate-info .burn-value{font-size:32px;font-weight:700;color:#0c5489}
+    .burnrate-chart{margin-top:20px}.widgets-section{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+    .widget{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:20px;min-height:300px;display:flex;flex-direction:column}.widget h3{margin:0 0 10px;color:#0c5489;font-weight:600}
+    .chat-box{flex:1;overflow-y:auto;padding-right:10px}.chat-message{margin-bottom:12px;line-height:1.4;font-size:14px}.chat-message.user{text-align:right}.chat-message.assistant{text-align:left;color:#0c5489}
+    .calendar{width:100%;border-collapse:collapse}.calendar th,.calendar td{text-align:center;padding:5px;border:1px solid #eee;font-size:12px}.calendar th{background:#f5f5f5;color:#555}.calendar td.current{background:#eaf3f8;font-weight:700;color:#0c5489}
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="logo"></div>
+      <ul class="nav">
+        <li id="nav-dashboard"><i class="fas fa-chart-line"></i></li>
+        <li id="nav-invoices"><i class="fas fa-file-invoice"></i></li>
+        <li id="nav-files"><i class="fas fa-folder"></i></li>
+        <li id="nav-clients"><i class="fas fa-user-friends"></i></li>
+        <li id="nav-profiles"><i class="fas fa-user-circle"></i></li>
+        <li id="nav-settings"><i class="fas fa-cog"></i></li>
+      </ul>
+    </aside>
+    <main class="main-content">
+      <div class="top-bar">
+        <div class="search-container">
+          <i class="fas fa-search"></i>
+          <input type="text" placeholder="Search for or jump to" />
+        </div>
+        <div class="actions">
+          <i class="fas fa-bell"></i>
+          <div class="profile" id="logout"></div>
+        </div>
+      </div>
+
+      <section class="burnrate-section">
+        <div class="burnrate-header">
+          <h2>Burnrate</h2>
+          <div class="burnrate-controls">
+            <select id="burn-filter">
+              <option value="revenue" selected>Revenue</option>
+              <option value="total">Total</option>
+            </select>
+            <select id="date-range">
+              <option value="12" selected>Last 12 months</option>
+              <option value="6">Last 6 months</option>
+              <option value="3">Last 3 months</option>
+            </select>
+          </div>
+        </div>
+        <div class="burnrate-info">
+          <div class="runway" id="runway-info">Loading...</div>
+          <div class="burn-value" id="burn-value">--</div>
+        </div>
+        <div class="burnrate-chart">
+          <canvas id="burnChart"></canvas>
+        </div>
+      </section>
+
+      <section class="widgets-section">
+        <div class="widget assistant">
+          <h3>Assistant</h3>
+          <div id="assistant-chat" class="chat-box"></div>
+        </div>
+        <div class="widget tracker">
+          <h3>Tracker</h3>
+          <div id="calendar-container" style="overflow-y:auto;"></div>
+        </div>
+        <div class="widget spending">
+          <h3>Spending</h3>
+          <div class="spending-chart"><canvas id="spendingChart"></canvas></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    if (!Auth.token()) location.href = '/static/login.html';
+
+    async function loadDashboard(rangeMonths = 12) {
+      try {
+        const data = await Api('/dashboard/summary');
+        renderDashboard(data, rangeMonths);
+      } catch (err) {
+        console.error(err);
+        document.getElementById('runway-info').textContent = err.message || 'Load failed';
+      }
+    }
+
+    function renderDashboard(data, rangeMonths) {
+      const monthsToShow = parseInt(rangeMonths);
+      const labels = data.months.slice(-monthsToShow);
+      const values = data.totals.slice(-monthsToShow);
+
+      const totalRevenue = values.reduce((a,b)=>a+b,0);
+      const avgRevenue = totalRevenue / (values.length || 1);
+      const cash = (data.paid_total||0) + (data.unpaid_total||0);
+      const runwayMonths = avgRevenue > 0 ? (cash / avgRevenue) : 0;
+
+      document.getElementById('runway-info').textContent =
+        runwayMonths > 0 ? `${runwayMonths.toFixed(1)} months runway` : 'No revenue yet';
+
+      document.getElementById('burn-value').textContent =
+        `€ ${((values.at(-1))||0).toFixed(2)}`;
+
+      const ctx1 = document.getElementById('burnChart').getContext('2d');
+      if (window.burnChartInstance) window.burnChartInstance.destroy();
+      window.burnChartInstance = new Chart(ctx1, {
+        type:'line',
+        data:{ labels, datasets:[{ label:'Burnrate', data:values, fill:true, borderColor:'#0c5489', backgroundColor:'rgba(12,84,137,0.15)', tension:.3, pointRadius:4, pointBackgroundColor:'#fff', pointBorderColor:'#0c5489', pointHoverRadius:5 }] },
+        options:{ responsive:true, maintainAspectRatio:false, scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, grid:{ color:'#f0f0f0' } } }, plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label:(c)=>`€ ${c.parsed.y.toFixed(2)}` } } } }
+      });
+
+      const ctx2 = document.getElementById('spendingChart').getContext('2d');
+      if (window.spendingChartInstance) window.spendingChartInstance.destroy();
+      const categories = data.categories.map(x=>x[0]);
+      const categoryValues = data.categories.map(x=>x[1]);
+      window.spendingChartInstance = new Chart(ctx2, {
+        type:'bar',
+        data:{ labels:categories, datasets:[{ label:'Spending', data:categoryValues, backgroundColor:'#0c5489', borderRadius:4, barPercentage:.6 }] },
+        options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, scales:{ x:{ beginAtZero:true, grid:{ color:'#f0f0f0' } }, y:{ grid:{ display:false } } }, plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label:(c)=>`€ ${c.parsed.x.toFixed(2)}` } } } }
+      });
+
+      const chatBox = document.getElementById('assistant-chat');
+      chatBox.innerHTML = '';
+      [
+        { role:'assistant', text:'What about April to May this year?' },
+        { role:'user', text:`Your average burn rate is ${avgRevenue>0?`€ ${avgRevenue.toFixed(2)} per month`:'n/a'}.` },
+      ].forEach(m=>{
+        const div=document.createElement('div');
+        div.className='chat-message '+m.role;
+        div.textContent=m.text;
+        chatBox.appendChild(div);
+      });
+
+      generateCalendar();
+    }
+
+    function generateCalendar() {
+      const container = document.getElementById('calendar-container');
+      container.innerHTML = '';
+      const now = new Date(), year = now.getFullYear(), month = now.getMonth();
+      const monthName = now.toLocaleString('default', { month:'long' });
+      const title = document.createElement('div');
+      title.style.fontWeight='600'; title.style.marginBottom='5px'; title.style.color='#0c5489';
+      title.textContent = `${monthName} ${year}`;
+      container.appendChild(title);
+
+      const table = document.createElement('table'); table.className='calendar';
+      const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const thead = document.createElement('thead'); const trHead=document.createElement('tr');
+      days.forEach(d=>{ const th=document.createElement('th'); th.textContent=d; trHead.appendChild(th); });
+      thead.appendChild(trHead); table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      const firstDay = new Date(year, month, 1);
+      let startDay = (firstDay.getDay()+6)%7;
+      const daysInMonth = new Date(year, month+1, 0).getDate();
+      let currentDay = 1;
+      for (let row=0; row<6; row++) {
+        const tr = document.createElement('tr');
+        for (let col=0; col<7; col++) {
+          const td = document.createElement('td');
+          if (row===0 && col<startDay) td.textContent='';
+          else if (currentDay > daysInMonth) td.textContent='';
+          else {
+            td.textContent = currentDay;
+            if (currentDay === now.getDate()) td.classList.add('current');
+            currentDay++;
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      container.appendChild(table);
+    }
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      if (!Auth.token()) return (location.href='/static/login.html');
+      document.getElementById('logout').addEventListener('click', ()=>{ Auth.clear(); location.href='/static/login.html'; });
+      const rangeSelect = document.getElementById('date-range');
+      rangeSelect.addEventListener('change', ()=> loadDashboard(rangeSelect.value));
+      loadDashboard(rangeSelect.value);
+      document.getElementById('nav-dashboard')?.addEventListener('click', ()=> location.href='/static/dashboard.html');
+      document.getElementById('nav-invoices')?.addEventListener('click', ()=> location.href='/static/invoices.html');
+      document.getElementById('nav-files')?.addEventListener('click', ()=> location.href='/static/files.html');
+    });
+  </script>
+</body>
+</html>

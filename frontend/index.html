@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quote &amp; Invoice Maker</title>
+    <link rel="icon" href="/static/favicon.ico" sizes="any" />
+    <!-- Mithril.js from CDN -->
+    <script src="https://unpkg.com/mithril/mithril.js"></script>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 20px;
+        padding: 0;
+        color: #333;
+      }
+      h1 {
+        color: #0c5489;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="container"></div>
+    <script>
+      // A very simple Mithril app that displays the server health and a welcome message.
+      const App = {
+        health: "",
+        oninit: function () {
+          m.request({ method: "GET", url: "/health" })
+            .then((res) => {
+              this.health = res;
+            })
+            .catch((err) => {
+              this.health = "Error: " + err.message;
+            });
+        },
+        view: function () {
+          return [
+            m("h1", "Quote & Invoice Maker"),
+            m("p", "Server health: " + (this.health || "pending")),
+            m(
+              "p",
+              "Welcome! This is a minimal front‑end built with Mithril.js. Use your own client or extend this app to call the API endpoints for managing profiles, clients, quotes and invoices."
+            ),
+            m("p", [
+              "For API documentation, run the CLI command ",
+              m("code", "list-routes"),
+              ".",
+            ]),
+          ];
+        },
+      };
+      m.mount(document.getElementById("app"), App);
+    </script>
+  </body>
+</html>

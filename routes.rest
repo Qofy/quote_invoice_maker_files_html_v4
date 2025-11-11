@@ -1,0 +1,261 @@
+@baseUrl = http://127.0.0.1:8080
+@token = {{login.response.body.$.token}}
+@profile_id = {{create_profile.response.body.$.id}}
+@client_id = {{create_client.response.body.$.id}}
+@quote_id = {{create_quote.response.body.$.id}}
+@invoice_id = {{approve_quote.response.body.$.id}}
+@invoice_slug = {{approve_quote.response.body.$.unique_url}}
+
+###
+# Health
+GET {{baseUrl}}/health?auth={{token}}
+
+###
+# Register user
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "password"
+}
+
+###
+# Password login -> Paseto token
+# Extracts token into {{token}} variable (see top)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "password"
+}
+
+###
+# Simple login by subject (no password) -> token
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "sub": "tester"
+}
+
+###
+# Create profile
+# @name create_profile
+POST {{baseUrl}}/profiles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test Profile",
+  "seller_info": {
+    "company_name": "Test Co.",
+    "address": "123 Main St",
+    "email": "test@example.com",
+    "phone": "123456789",
+    "tax_id": null
+  }
+}
+
+###
+# List profiles
+GET {{baseUrl}}/profiles
+Authorization: Bearer {{token}}
+
+###
+# Get profile by id
+GET {{baseUrl}}/profiles/{{profile_id}}
+Authorization: Bearer {{token}}
+
+###
+# Update profile
+PUT {{baseUrl}}/profiles/{{profile_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Updated Profile",
+  "seller_info": {
+    "company_name": "Updated Co.",
+    "address": "456 Broad Ave",
+    "email": "updated@example.com",
+    "phone": "987654321",
+    "tax_id": "TAX-123"
+  }
+}
+
+###
+# Delete profile
+DELETE {{baseUrl}}/profiles/{{profile_id}}
+Authorization: Bearer {{token}}
+
+###
+# Create client
+# @name create_client
+POST {{baseUrl}}/clients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile_id": "{{profile_id}}",
+  "name": "Acme Corp",
+  "email": "acme@example.com",
+  "phone": null,
+  "address": null
+}
+
+###
+# List clients (optional filters: profile_id, q)
+GET {{baseUrl}}/clients?profile_id={{profile_id}}&q=acme
+Authorization: Bearer {{token}}
+
+###
+# Get client
+GET {{baseUrl}}/clients/{{client_id}}
+Authorization: Bearer {{token}}
+
+###
+# Update client
+PUT {{baseUrl}}/clients/{{client_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile_id": "{{profile_id}}",
+  "name": "Acme Corporation",
+  "email": "billing@acme.example",
+  "phone": "555-0100",
+  "address": "1 Infinite Loop"
+}
+
+###
+# Delete client
+DELETE {{baseUrl}}/clients/{{client_id}}
+Authorization: Bearer {{token}}
+
+###
+# Create quote
+# @name create_quote
+POST {{baseUrl}}/quotes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile_id": "{{profile_id}}",
+  "client_id": "{{client_id}}",
+  "items": [
+    { "description": "Development", "quantity": 10.0, "unit_price": 100.0 },
+    { "description": "Design", "quantity": 5.0, "unit_price": 80.0 }
+  ],
+  "terms": "Pay within 30 days",
+  "due_date": null
+}
+
+###
+# List quotes (optional filters: profile_id, client_id, status=Draft|Sent|Approved, q)
+GET {{baseUrl}}/quotes?profile_id={{profile_id}}&client_id={{client_id}}&status=Draft&q=dev
+Authorization: Bearer {{token}}
+
+###
+# Get quote
+GET {{baseUrl}}/quotes/{{quote_id}}
+Authorization: Bearer {{token}}
+
+###
+# Update quote
+PUT {{baseUrl}}/quotes/{{quote_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile_id": "{{profile_id}}",
+  "client_id": "{{client_id}}",
+  "items": [
+    { "description": "Development", "quantity": 12.0, "unit_price": 100.0 }
+  ],
+  "terms": "Net 30",
+  "due_date": "2025-12-31T00:00:00Z"
+}
+
+###
+# Delete quote
+DELETE {{baseUrl}}/quotes/{{quote_id}}
+Authorization: Bearer {{token}}
+
+###
+# Approve quote -> creates invoice, QR files
+# @name approve_quote
+POST {{baseUrl}}/quotes/{{quote_id}}/approve
+Authorization: Bearer {{token}}
+
+###
+# List invoices (optional filters: profile_id, client_id, status=Unpaid|Paid, q)
+GET {{baseUrl}}/invoices?profile_id={{profile_id}}&client_id={{client_id}}&status=Unpaid&q=INV
+Authorization: Bearer {{token}}
+
+###
+# Get invoice
+GET {{baseUrl}}/invoices/{{invoice_id}}
+Authorization: Bearer {{token}}
+
+###
+# Mark invoice paid
+POST {{baseUrl}}/invoices/{{invoice_id}}/pay
+Authorization: Bearer {{token}}
+
+###
+# Download invoice PDF
+GET {{baseUrl}}/invoices/{{invoice_id}}/pdf
+Authorization: Bearer {{token}}
+
+###
+# Invoice QR SVG (by unique_url slug)
+GET {{baseUrl}}/invoice/{{invoice_slug}}/qr.svg
+
+###
+# Public invoice page (no auth)
+GET {{baseUrl}}/invoice/{{invoice_slug}}
+
+###
+# Dashboard summary
+GET {{baseUrl}}/dashboard/summary
+Authorization: Bearer {{token}}
+
+###
+# List files (optional: folder)
+GET {{baseUrl}}/files?folder=docs
+Authorization: Bearer {{token}}
+
+###
+# Upload file (multipart) (optional query: folder, tag)
+POST {{baseUrl}}/files?folder=docs&tag=contract
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="example.txt"
+Content-Type: text/plain
+
+< ./example.txt
+--boundary--
+
+###
+# Download file
+GET {{baseUrl}}/files/{{file_id}}
+Authorization: Bearer {{token}}
+
+###
+# Delete file
+DELETE {{baseUrl}}/files/{{file_id}}
+Authorization: Bearer {{token}}
+
+###
+# List folders
+GET {{baseUrl}}/folders
+Authorization: Bearer {{token}}
+
+###
+# Static files (example)
+GET {{baseUrl}}/static/

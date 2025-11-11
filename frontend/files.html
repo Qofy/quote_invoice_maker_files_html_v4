@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>File Manager</title>
+    <link rel="icon" href="/static/favicon.ico" sizes="any" />
+    <!-- Font Awesome icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <style>
+      body {
+        margin: 0;
+        display: flex;
+        height: 100vh;
+        font-family: system-ui;
+      }
+      .sidebar {
+        width: 320px;
+        border-right: 1px solid #eee;
+        display: flex;
+        flex-direction: column;
+      }
+      .sidebar header {
+        padding: 12px 16px;
+        border-bottom: 1px solid #eee;
+        font-weight: 600;
+      }
+      .comments {
+        flex: 1;
+        overflow: auto;
+      }
+      .comment {
+        padding: 10px 12px;
+        border-bottom: 1px solid #f2f2f2;
+      }
+      .comment small {
+        color: #777;
+      }
+      .new-comment {
+        padding: 8px;
+        border-top: 1px solid #eee;
+        display: flex;
+        gap: 6px;
+      }
+      .new-comment textarea {
+        flex: 1;
+        resize: vertical;
+        min-height: 42px;
+      }
+      .viewer {
+        flex: 1;
+        overflow: auto;
+        position: relative;
+        background: #f6f8fa;
+      }
+      .page {
+        margin: 16px auto;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        position: relative;
+      }
+      .pin {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #0c5489;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        cursor: pointer;
+        transform: translate(-50%, -100%);
+      }
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        gap: 8px;
+        padding: 8px;
+        background: #fff;
+        border-bottom: 1px solid #eee;
+      }
+      .scope-toggle {
+        margin-left: auto;
+      }
+    </style>
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- RxJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/rxjs/7.8.1/rxjs.umd.min.js"></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <header>Comments</header>
+      <div class="comments" id="comments"></div>
+      <div class="new-comment">
+        <textarea
+          id="commentText"
+          placeholder="Add a comment… (click a spot in the PDF first)"
+        ></textarea>
+        <button id="sendBtn">Send</button>
+      </div>
+    </aside>
+    <main class="viewer" id="viewer">
+      <div class="toolbar">
+        <button id="zoomOut">-</button>
+        <span id="zoomLevel">100%</span>
+        <button id="zoomIn">+</button>
+        <label class="scope-toggle">
+          <select id="scope">
+            <option value="private">My team (private)</option>
+            <option value="public">Public</option>
+          </select>
+        </label>
+      </div>
+      <div id="pages"></div>
+    </main>
+
+    <script>
+      const { fromEvent, BehaviorSubject, Subject, merge, of, defer } = rxjs;
+      const {
+        map,
+        switchMap,
+        withLatestFrom,
+        filter,
+        tap,
+        throttleTime,
+        scan,
+        startWith,
+        shareReplay,
+        concatMap,
+        catchError,
+      } = rxjs.operators;
+
+	  
+
+      // Authentication check
+      const token = localStorage.getItem("token"); // same as files.html :contentReference[oaicite:4]{index=4}
+      const params = new URLSearchParams(location.search);
+      const fileId = params.get("id");
+      if (!fileId) location.replace("/static/files.html");
+
+      // ----- PDF rendering -----
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pagesEl = document.getElementById("pages");
+      const viewerEl = document.getElementById("viewer");
+
+      const zoom$ = new BehaviorSubject(1.0);
+      document.getElementById("zoomIn").onclick = () =>
+        zoom$.next(Math.min(3, Math.round((zoom$.value + 0.1) * 10) / 10));
+      document.getElementById("zoomOut").onclick = () =>
+        zoom$.next(Math.max(0.5, Math.round((zoom$.value - 0.1) * 10) / 10));
+      zoom$.subscribe(
+        (z) =>
+          (document.getElementById("zoomLevel").textContent =
+            Math.round(z * 100) + "%")
+      );
+
+      // PDF.js can accept headers via getDocument parameters
+      const pdf$ = defer(
+        () =>
+          pdfjsLib.getDocument({
+            url: `/files/${encodeURIComponent(fileId)}`,
+            httpHeaders: token ? { Authorization: "Bearer " + token } : {},
+          }).promise
+      ).pipe(shareReplay(1)); // files endpoint already exists :contentReference[oaicite:5]{index=5}
+
+      function renderPage(pdf, pageNumber, scale) {
+        return pdf.getPage(pageNumber).then((page) => {
+          const viewport = page.getViewport({ scale });
+          let container = document.querySelector(`[data-page="${pageNumber}"]`);
+          if (!container) {
+            container = document.createElement("div");
+            container.className = "page";
+            container.dataset.page = pageNumber;
+            container.style.width = viewport.width + "px";
+            container.style.height = viewport.height + "px";
+            const canvas = document.createElement("canvas");
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            container.appendChild(canvas);
+            pagesEl.appendChild(container);
+            // text layer optional
+          }
+          const canvas = container.querySelector("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          container.style.width = viewport.width + "px";
+          container.style.height = viewport.height + "px";
+          const ctx = canvas.getContext("2d");
+          return page
+            .render({ canvasContext: ctx, viewport })
+            .promise.then(() => container);
+        });
+      }
+
+      const renderAll$ = pdf$.pipe(
+        switchMap((pdf) =>
+          zoom$.pipe(
+            switchMap((scale) => {
+              pagesEl.innerHTML = "";
+              const tasks = [];
+              for (let p = 1; p <= pdf.numPages; p++)
+                tasks.push(renderPage(pdf, p, scale));
+              return Promise.all(tasks);
+            })
+          )
+        )
+      );
+      renderAll$.subscribe({ error: console.error });
+
+      // ----- Page + click position tracking for new comments -----
+      const lastClickPos$ = new BehaviorSubject(null);
+      fromEvent(pagesEl, "click")
+        .pipe(
+          map((ev) => {
+            const pageDiv = ev.target.closest(".page");
+            if (!pageDiv) return null;
+            const rect = pageDiv.getBoundingClientRect();
+            const x = (ev.clientX - rect.left) / rect.width;
+            const y = (ev.clientY - rect.top) / rect.height;
+            return { page: parseInt(pageDiv.dataset.page, 10), x, y };
+          }),
+          filter(Boolean)
+        )
+        .subscribe(lastClickPos$);
+
+      // ----- Comments API streams -----
+      const scopeSelect = document.getElementById("scope");
+      const scope$ = fromEvent(scopeSelect, "change").pipe(
+        startWith({ target: scopeSelect }),
+        map((e) => e.target.value),
+        shareReplay(1)
+      );
+
+      // Loader trigger: on pdf load, scope change, or manual refresh
+      const loadTrigger$ = new Subject();
+      const comments$ = merge(pdf$, scope$, loadTrigger$).pipe(
+        withLatestFrom(scope$),
+        switchMap(([_, scope]) =>
+          fetch(`/pdf/${fileId}/comments?scope=${scope}`, {
+            headers: token ? { Authorization: "Bearer " + token } : {},
+          })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
+            .catch(() => [])
+        ),
+        startWith([]),
+        shareReplay(1)
+      );
+
+      // ----- Add comment flow (optimistic) -----
+      const sendBtn = document.getElementById("sendBtn");
+      const commentText = document.getElementById("commentText");
+      const submit$ = fromEvent(sendBtn, "click");
+
+      const postResult$ = submit$.pipe(
+        withLatestFrom(lastClickPos$, scope$),
+        filter(([_, pos]) => !!pos && commentText.value.trim().length > 0),
+        map(([_, pos, scope]) => ({
+          file_id: fileId,
+          page: pos.page,
+          x: pos.x,
+          y: pos.y,
+          text: commentText.value.trim(),
+          scope, // "public" | "private"
+        })),
+        // sequential posts, optimistic UI
+        concatMap((payload) => {
+          const optimistic = {
+            ...payload,
+            id: "tmp_" + Date.now(),
+            user_id: "me",
+            created_at: new Date().toISOString(),
+          };
+          // push optimistic into stream
+          optimisticUpdate(optimistic);
+          commentText.value = "";
+          return fetch(`/pdf/${fileId}/comments`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + token,
+            },
+            body: JSON.stringify(payload),
+          })
+            .then((r) => r.json())
+            .then((serverItem) => ({
+              ok: true,
+              optimisticId: optimistic.id,
+              serverItem,
+            }))
+            .catch((err) => ({ ok: false, optimisticId: optimistic.id, err }));
+        })
+      );
+
+      function optimisticUpdate(item) {
+        // merge into comments$
+        commentsState = commentsState.concat(item);
+        renderComments(commentsState);
+      }
+      let commentsState = [];
+      comments$.subscribe((list) => {
+        commentsState = list;
+        renderComments(list);
+      });
+      postResult$.subscribe((res) => {
+        if (res.ok) {
+          // replace optimistic with server item
+          commentsState = commentsState.map((c) =>
+            c.id === res.optimisticId ? res.serverItem : c
+          );
+        } else {
+          // drop optimistic on error
+          commentsState = commentsState.filter(
+            (c) => c.id !== res.optimisticId
+          );
+          alert("Failed to save comment");
+        }
+        renderComments(commentsState);
+      });
+
+      // ----- Render comments list + pins -----
+      function renderComments(list) {
+        // clear pins
+        document.querySelectorAll(".pin").forEach((n) => n.remove());
+        const byPage = new Map();
+        for (const c of list) {
+          if (!byPage.has(c.page)) byPage.set(c.page, []);
+          byPage.get(c.page).push(c);
+        }
+        // pins
+        byPage.forEach((arr, page) => {
+          const container = document.querySelector(`[data-page="${page}"]`);
+          if (!container) return;
+          arr.forEach((c, idx) => {
+            const pin = document.createElement("div");
+            pin.className = "pin";
+            pin.style.left = c.x * 100 + "%";
+            pin.style.top = c.y * 100 + "%";
+            pin.textContent = "●";
+            pin.title = c.text;
+            container.appendChild(pin);
+          });
+        });
+        // list
+        const box = document.getElementById("comments");
+        box.innerHTML = "";
+        list
+          .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+          .forEach((c) => {
+            const div = document.createElement("div");
+            div.className = "comment";
+            div.innerHTML = `<strong>p.${c.page}</strong> ${escapeHtml(
+              c.text
+            )}<br/><small>${c.user_id || "anon"} · ${new Date(
+              c.created_at
+            ).toLocaleString()}</small>`;
+            box.appendChild(div);
+          });
+      }
+
+      function escapeHtml(s) {
+        return s.replace(
+          /[&<>"']/g,
+          (m) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            }[m])
+        );
+      }
+    </script>
+  </body>
+</html>

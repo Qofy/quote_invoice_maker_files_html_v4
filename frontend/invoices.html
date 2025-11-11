@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Invoices</title>
+    <link rel="icon" href="/static/favicon.ico" sizes="any" />
+    <!-- Font Awesome for icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <style>
+      /* Global styles */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        background: #f9f9f9;
+        color: #333;
+      }
+      .app-container {
+        display: flex;
+        min-height: 100vh;
+        overflow: hidden;
+      }
+      /* Sidebar */
+      .sidebar {
+        width: 60px;
+        background: #fff;
+        border-right: 1px solid #e0e0e0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 10px;
+      }
+      .sidebar .logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #0c5489;
+        margin-bottom: 20px;
+      }
+      .sidebar ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .sidebar ul li {
+        margin: 15px 0;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        color: #0c5489;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+      .sidebar ul li:hover,
+      .sidebar ul li.active {
+        background: #f0f6fa;
+      }
+      /* Main content */
+      .main-content {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 20px 30px;
+        overflow-y: auto;
+      }
+      /* Top bar */
+      .top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .top-bar .search-container {
+        flex: 1;
+        position: relative;
+        margin-right: 20px;
+      }
+      .top-bar .search-container input {
+        width: 100%;
+        padding: 8px 12px 8px 32px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: #fff;
+      }
+      .top-bar .search-container i {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #888;
+      }
+      .top-bar .actions {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+      .top-bar .actions i {
+        font-size: 18px;
+        color: #0c5489;
+        cursor: pointer;
+      }
+      .top-bar .profile {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #0c5489;
+      }
+      /* Invoice section */
+      .filter-bar {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .tabs {
+        display: flex;
+        gap: 10px;
+        margin-right: 20px;
+      }
+      .tab {
+        padding: 6px 16px;
+        border: 1px solid #ddd;
+        border-radius: 20px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 14px;
+        color: #555;
+      }
+      .tab.active {
+        background: #0c5489;
+        color: #fff;
+        border-color: #0c5489;
+      }
+      .search-rule {
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+      .search-rule input {
+        flex: 1;
+        padding: 6px 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: #fff;
+      }
+      .search-rule button {
+        margin-left: 8px;
+        padding: 6px 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .upload-button {
+        margin-left: 10px;
+      }
+      .upload-button button {
+        padding: 6px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        color: #0c5489;
+      }
+      .invoice-content {
+        display: flex;
+        height: calc(100vh - 180px);
+        min-height: 400px;
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .invoice-list {
+        width: 35%;
+        border-right: 1px solid #e0e0e0;
+        overflow-y: auto;
+      }
+      .invoice-item {
+        padding: 15px 20px;
+        border-bottom: 1px solid #f0f0f0;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .invoice-item:hover {
+        background: #f5faff;
+      }
+      .invoice-item.active {
+        background: #eaf3f8;
+      }
+      .invoice-item .info {
+        display: flex;
+        flex-direction: column;
+      }
+      .invoice-item .info .title {
+        font-size: 15px;
+        font-weight: 600;
+        color: #0c5489;
+      }
+      .invoice-item .info .subtitle {
+        font-size: 12px;
+        color: #888;
+      }
+      .invoice-item .status {
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 12px;
+        border: 1px solid #ddd;
+        color: #555;
+      }
+      .invoice-item .status.pending {
+        background: #fff7e6;
+        border-color: #ffd591;
+        color: #d48806;
+      }
+      .invoice-item .status.completed {
+        background: #e6fffb;
+        border-color: #87e8de;
+        color: #08979c;
+      }
+      /* Preview */
+      .invoice-preview {
+        flex: 1;
+        padding: 20px 30px;
+        overflow-y: auto;
+        position: relative;
+      }
+      .invoice-card {
+        background: #fff;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        padding: 20px 25px;
+        max-width: 600px;
+        margin: 0 auto;
+      }
+      .invoice-card .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .invoice-card .header .client-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #0c5489;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        font-weight: bold;
+      }
+      .invoice-card .header .meta {
+        text-align: right;
+        font-size: 12px;
+        color: #888;
+      }
+      .invoice-card h2 {
+        margin-top: 0;
+        font-size: 20px;
+        color: #0c5489;
+        margin-bottom: 5px;
+      }
+      .invoice-card .details {
+        margin: 10px 0 20px 0;
+      }
+      .invoice-card .details .row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px;
+        font-size: 13px;
+      }
+      .invoice-card .details .row .label {
+        color: #666;
+      }
+      .invoice-card .details .row .value {
+        color: #333;
+      }
+      .invoice-card table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-bottom: 20px;
+      }
+      .invoice-card table th,
+      .invoice-card table td {
+        border-bottom: 1px solid #f0f0f0;
+        padding: 8px 4px;
+      }
+      .invoice-card table th {
+        text-align: left;
+        background: #f7f9fb;
+        color: #555;
+        font-weight: 600;
+      }
+      .invoice-card table td.amount {
+        text-align: right;
+      }
+      .invoice-card .totals {
+        display: flex;
+        justify-content: flex-end;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+      }
+      .invoice-card .totals .row {
+        display: flex;
+        justify-content: space-between;
+      }
+      .invoice-card .totals .label {
+        color: #666;
+      }
+      .invoice-card .totals .value {
+        font-weight: 600;
+        color: #0c5489;
+      }
+      .invoice-card .actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+      .invoice-card .actions button {
+        padding: 8px 16px;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .invoice-card .actions .confirm {
+        background: #0c5489;
+        color: #fff;
+      }
+      .invoice-card .actions .decline {
+        background: #f5f5f5;
+        color: #666;
+        border: 1px solid #ddd;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- Sidebar navigation -->
+      <aside class="sidebar">
+        <div class="logo"></div>
+        <ul class="nav">
+          <li id="nav-dashboard"><i class="fas fa-chart-line"></i></li>
+          <li id="nav-invoices" class="active">
+            <i class="fas fa-file-invoice"></i>
+          </li>
+          <li id="nav-files"><i class="fas fa-folder"></i></li>
+          <li id="nav-clients"><i class="fas fa-user-friends"></i></li>
+          <li id="nav-profiles"><i class="fas fa-user-circle"></i></li>
+          <li id="nav-settings"><i class="fas fa-cog"></i></li>
+        </ul>
+      </aside>
+      <!-- Main content area -->
+      <main class="main-content">
+        <!-- Top bar with search and actions -->
+        <div class="top-bar">
+          <div class="search-container">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Search for or jump to" />
+          </div>
+          <div class="actions">
+            <i class="fas fa-bell"></i>
+            <div class="profile"></div>
+          </div>
+        </div>
+        <!-- Filter bar and invoice content -->
+        <section class="invoices-section">
+          <div class="filter-bar">
+            <div class="tabs">
+              <button class="tab active" data-status="Unpaid">Todo</button>
+              <button class="tab" data-status="Paid">Completed</button>
+              <button class="tab" data-status="All">All</button>
+            </div>
+            <div class="search-rule">
+              <input
+                type="text"
+                id="invoice-search"
+                placeholder="Search rule"
+              />
+              <button id="sort-button"><i class="fas fa-filter"></i></button>
+            </div>
+            <div class="upload-button">
+              <button id="upload-btn">
+                <i class="fas fa-upload"></i> Upload
+              </button>
+              <input type="file" id="file-input" style="display: none" />
+            </div>
+          </div>
+          <div class="invoice-content">
+            <div class="invoice-list" id="invoice-list">
+              <!-- Invoice list items will be inserted here -->
+            </div>
+            <div class="invoice-preview" id="invoice-preview">
+              <p style="color: #888">
+                Select an invoice from the list to preview its details.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script>
+      // Authentication check
+      const token = localStorage.getItem("token");
+      if (!token) {
+        window.location.href = "/static/login.html";
+      }
+
+      // Navigation handlers
+      document.getElementById("nav-dashboard").addEventListener("click", () => {
+        window.location.href = "/static/dashboard.html";
+      });
+      document.getElementById("nav-invoices").addEventListener("click", () => {
+        // Already on invoices
+      });
+      const navFiles = document.getElementById("nav-files");
+      if (navFiles) {
+        navFiles.addEventListener("click", () => {
+          window.location.href = "/static/files.html";
+        });
+      }
+
+      // Basic state
+      let clientsMap = {};
+      let currentStatus = "Unpaid";
+      let invoicesData = [];
+      let selectedInvoiceId = null;
+
+      // Load clients for mapping id to name
+      async function loadClients() {
+        try {
+          const res = await fetch("/clients", {
+            headers: {
+              Authorization: "Bearer " + token,
+            },
+          });
+          if (res.ok) {
+            const clients = await res.json();
+            clients.forEach((cl) => {
+              clientsMap[cl.id] = cl.name;
+            });
+          }
+        } catch (err) {
+          console.error("Failed to load clients", err);
+        }
+      }
+
+      // Load invoices based on current status and search query
+      async function loadInvoices() {
+        let url = "/invoices";
+        const params = [];
+        if (currentStatus && currentStatus !== "All") {
+          params.push("status=" + encodeURIComponent(currentStatus));
+        }
+        const searchValue = document
+          .getElementById("invoice-search")
+          .value.trim();
+        if (searchValue) {
+          params.push("q=" + encodeURIComponent(searchValue));
+        }
+        if (params.length > 0) {
+          url += "?" + params.join("&");
+        }
+        try {
+          const res = await fetch(url, {
+            headers: {
+              Authorization: "Bearer " + token,
+            },
+          });
+          if (!res.ok) throw new Error("Failed to fetch invoices");
+          invoicesData = await res.json();
+          renderInvoiceList();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      // Render invoice list items
+      function renderInvoiceList() {
+        const listEl = document.getElementById("invoice-list");
+        listEl.innerHTML = "";
+        if (invoicesData.length === 0) {
+          listEl.innerHTML =
+            '<p style="padding:20px;color:#888;">No invoices found.</p>';
+          return;
+        }
+        invoicesData.forEach((inv) => {
+          const item = document.createElement("div");
+          item.className =
+            "invoice-item" + (inv.id === selectedInvoiceId ? " active" : "");
+          const infoDiv = document.createElement("div");
+          infoDiv.className = "info";
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent =
+            clientsMap[inv.client_id] || inv.invoice_number || "Invoice";
+          const subtitle = document.createElement("div");
+          subtitle.className = "subtitle";
+          subtitle.textContent = inv.invoice_number + ".pdf";
+          infoDiv.appendChild(title);
+          infoDiv.appendChild(subtitle);
+          item.appendChild(infoDiv);
+          const statusSpan = document.createElement("span");
+          statusSpan.className =
+            "status " + (inv.status === "Paid" ? "completed" : "pending");
+          statusSpan.textContent =
+            inv.status === "Paid" ? "Completed" : "Pending";
+          item.appendChild(statusSpan);
+          item.addEventListener("click", () => {
+            selectedInvoiceId = inv.id;
+            renderInvoiceList();
+            loadInvoicePreview(inv.id);
+          });
+          listEl.appendChild(item);
+        });
+      }
+
+      // Load preview for selected invoice
+      async function loadInvoicePreview(id) {
+        try {
+          const res = await fetch("/invoices/" + id, {
+            headers: {
+              Authorization: "Bearer " + token,
+            },
+          });
+          if (!res.ok) throw new Error("Failed to fetch invoice");
+          const invoice = await res.json();
+          // Fetch client and profile details
+          const [clientRes, profileRes] = await Promise.all([
+            fetch("/clients/" + invoice.client_id, {
+              headers: { Authorization: "Bearer " + token },
+            }),
+            fetch("/profiles/" + invoice.profile_id, {
+              headers: { Authorization: "Bearer " + token },
+            }),
+          ]);
+          const client = clientRes.ok ? await clientRes.json() : null;
+          const profile = profileRes.ok ? await profileRes.json() : null;
+          renderInvoicePreview(invoice, client, profile);
+        } catch (err) {
+          console.error(err);
+          const preview = document.getElementById("invoice-preview");
+          preview.innerHTML =
+            '<p style="color:#c00;">Failed to load invoice.</p>';
+        }
+      }
+
+      // Render invoice preview card
+      function renderInvoicePreview(inv, client, profile) {
+        const preview = document.getElementById("invoice-preview");
+        preview.innerHTML = "";
+        const card = document.createElement("div");
+        card.className = "invoice-card";
+        // Header
+        const header = document.createElement("div");
+        header.className = "header";
+        const logo = document.createElement("div");
+        logo.className = "client-logo";
+        // Use first letter of client or invoice number
+        const initial =
+          client && client.name
+            ? client.name.charAt(0).toUpperCase()
+            : inv.invoice_number.charAt(0).toUpperCase();
+        logo.textContent = initial;
+        header.appendChild(logo);
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const dateObj = new Date(inv.date);
+        meta.textContent = dateObj.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        header.appendChild(meta);
+        card.appendChild(header);
+        // Title
+        const title = document.createElement("h2");
+        title.textContent = client && client.name ? client.name : "Invoice";
+        card.appendChild(title);
+        // Details rows
+        const details = document.createElement("div");
+        details.className = "details";
+        // Invoice number
+        const row1 = document.createElement("div");
+        row1.className = "row";
+        const label1 = document.createElement("div");
+        label1.className = "label";
+        label1.textContent = "Invoice No";
+        const value1 = document.createElement("div");
+        value1.className = "value";
+        value1.textContent = inv.invoice_number;
+        row1.appendChild(label1);
+        row1.appendChild(value1);
+        details.appendChild(row1);
+        // Due date
+        const row2 = document.createElement("div");
+        row2.className = "row";
+        const label2 = document.createElement("div");
+        label2.className = "label";
+        label2.textContent = "Due";
+        const dueDate = inv.due_date ? new Date(inv.due_date) : null;
+        const value2 = document.createElement("div");
+        value2.className = "value";
+        value2.textContent = dueDate ? dueDate.toLocaleDateString() : "-";
+        row2.appendChild(label2);
+        row2.appendChild(value2);
+        details.appendChild(row2);
+        // Pay online link
+        const row3 = document.createElement("div");
+        row3.className = "row";
+        const label3 = document.createElement("div");
+        label3.className = "label";
+        label3.textContent = "Pay online";
+        const value3 = document.createElement("div");
+        value3.className = "value";
+        const payLink = document.createElement("a");
+        payLink.href = "/invoice/" + inv.unique_url;
+        payLink.target = "_blank";
+        payLink.textContent = "Open link";
+        payLink.style.color = "#0c5489";
+        payLink.style.textDecoration = "underline";
+        value3.appendChild(payLink);
+        row3.appendChild(label3);
+        row3.appendChild(value3);
+        details.appendChild(row3);
+        // Bill to
+        const row4 = document.createElement("div");
+        row4.className = "row";
+        const label4 = document.createElement("div");
+        label4.className = "label";
+        label4.textContent = "Bill to";
+        const value4 = document.createElement("div");
+        value4.className = "value";
+        value4.textContent = client
+          ? client.name + " • " + (client.email || "")
+          : "-";
+        row4.appendChild(label4);
+        row4.appendChild(value4);
+        details.appendChild(row4);
+        card.appendChild(details);
+        // Table of items
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const trh = document.createElement("tr");
+        ["Description", "Qty", "Unit price", "Amount"].forEach((txt) => {
+          const th = document.createElement("th");
+          th.textContent = txt;
+          trh.appendChild(th);
+        });
+        thead.appendChild(trh);
+        table.appendChild(thead);
+        const tbody = document.createElement("tbody");
+        inv.items.forEach((item) => {
+          const tr = document.createElement("tr");
+          const td1 = document.createElement("td");
+          td1.textContent = item.description;
+          tr.appendChild(td1);
+          const td2 = document.createElement("td");
+          td2.textContent = item.quantity;
+          tr.appendChild(td2);
+          const td3 = document.createElement("td");
+          td3.textContent = item.unit_price.toFixed(2);
+          tr.appendChild(td3);
+          const td4 = document.createElement("td");
+          td4.className = "amount";
+          td4.textContent = (item.quantity * item.unit_price).toFixed(2);
+          tr.appendChild(td4);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        card.appendChild(table);
+        // Totals
+        const totals = document.createElement("div");
+        totals.className = "totals";
+        const subtotalRow = document.createElement("div");
+        subtotalRow.className = "row";
+        const subLabel = document.createElement("div");
+        subLabel.className = "label";
+        subLabel.textContent = "Subtotal";
+        const subValue = document.createElement("div");
+        subValue.className = "value";
+        subValue.textContent = "€ " + inv.total.toFixed(2);
+        subtotalRow.appendChild(subLabel);
+        subtotalRow.appendChild(subValue);
+        totals.appendChild(subtotalRow);
+        const totalRow = document.createElement("div");
+        totalRow.className = "row";
+        const totLabel = document.createElement("div");
+        totLabel.className = "label";
+        totLabel.textContent = "Total";
+        const totValue = document.createElement("div");
+        totValue.className = "value";
+        totValue.textContent = "€ " + inv.total.toFixed(2);
+        totalRow.appendChild(totLabel);
+        totalRow.appendChild(totValue);
+        totals.appendChild(totalRow);
+        const dueRow = document.createElement("div");
+        dueRow.className = "row";
+        const dueLabel = document.createElement("div");
+        dueLabel.className = "label";
+        dueLabel.textContent = "Amount due";
+        const dueValue = document.createElement("div");
+        dueValue.className = "value";
+        dueValue.textContent = "€ " + inv.total.toFixed(2);
+        dueRow.appendChild(dueLabel);
+        dueRow.appendChild(dueValue);
+        totals.appendChild(dueRow);
+        card.appendChild(totals);
+        // Actions
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        if (inv.status !== "Paid") {
+          const confirmBtn = document.createElement("button");
+          confirmBtn.className = "confirm";
+          confirmBtn.textContent = "Confirm";
+          confirmBtn.addEventListener("click", async () => {
+            confirmBtn.disabled = true;
+            try {
+              const res = await fetch("/invoices/" + inv.id + "/pay", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token },
+              });
+              if (res.ok) {
+                // Refresh list and preview
+                await loadInvoices();
+                loadInvoicePreview(inv.id);
+              } else {
+                alert("Failed to mark invoice as paid");
+              }
+            } catch (err) {
+              alert("Error: " + err.message);
+            } finally {
+              confirmBtn.disabled = false;
+            }
+          });
+          actions.appendChild(confirmBtn);
+          const declineBtn = document.createElement("button");
+          declineBtn.className = "decline";
+          declineBtn.textContent = "Decline";
+          // Decline simply deselects invoice without any action
+          declineBtn.addEventListener("click", () => {
+            selectedInvoiceId = null;
+            renderInvoiceList();
+            preview.innerHTML =
+              '<p style="color:#888;">Select an invoice from the list to preview its details.</p>';
+          });
+          actions.appendChild(declineBtn);
+        }
+        card.appendChild(actions);
+        preview.appendChild(card);
+      }
+
+      // Event listeners
+      document.querySelectorAll(".tabs .tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tabs .tab")
+            .forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentStatus = btn.dataset.status;
+          selectedInvoiceId = null;
+          loadInvoices();
+        });
+      });
+      document
+        .getElementById("invoice-search")
+        .addEventListener("input", () => {
+          // Debounce search (simple)
+          clearTimeout(window.searchTimeout);
+          window.searchTimeout = setTimeout(() => {
+            loadInvoices();
+          }, 300);
+        });
+      // Upload button triggers file input
+      document.getElementById("upload-btn").addEventListener("click", () => {
+        document.getElementById("file-input").click();
+      });
+      document.getElementById("file-input").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          alert("Uploading files is not implemented in this demo.");
+          e.target.value = "";
+        }
+      });
+      // Initial load
+      document.addEventListener("DOMContentLoaded", async () => {
+        await loadClients();
+        await loadInvoices();
+      });
+    </script>
+  </body>
+</html>
